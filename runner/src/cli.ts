@@ -271,6 +271,7 @@ async function main(): Promise<number> {
         const res = await sup.runChecks(repoDir);
         for (const r of res.results) {
           process.stdout.write(`${r.result.code === 0 ? "PASS" : "FAIL"} ${r.check.name}\n`);
+          if (r.result.code !== 0) process.stdout.write(`${failedCheckTail(r.result)}\n`);
         }
         return res.ok ? 0 : 1;
       }
@@ -281,6 +282,7 @@ async function main(): Promise<number> {
           const res = await sup.runChecks(repoDir);
           for (const r of res.results) {
             process.stdout.write(`${r.result.code === 0 ? "PASS" : "FAIL"} ${r.check.name}\n`);
+          if (r.result.code !== 0) process.stdout.write(`${failedCheckTail(r.result)}\n`);
           }
           if (!res.ok) return 1;
           await sup.startDaemons(repoDir);
@@ -688,3 +690,9 @@ void main()
     process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
     process.exit(1);
   });
+
+/** What a failed check said, so a person can read the real cause in the log (the runner has already hidden secret values). */
+function failedCheckTail(result: { stdout?: string; stderr?: string }): string {
+  const said = `${result.stderr ?? ""}\n${result.stdout ?? ""}`.trim().split(/\r?\n/).slice(-40).join("\n");
+  return said === "" ? "  (the check printed nothing)" : said.split("\n").map((l) => `  | ${l}`).join("\n");
+}

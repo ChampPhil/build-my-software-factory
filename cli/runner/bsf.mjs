@@ -31378,6 +31378,8 @@ async function main() {
         for (const r of res.results) {
           process.stdout.write(`${r.result.code === 0 ? "PASS" : "FAIL"} ${r.check.name}
 `);
+          if (r.result.code !== 0) process.stdout.write(`${failedCheckTail(r.result)}
+`);
         }
         return res.ok ? 0 : 1;
       }
@@ -31388,6 +31390,8 @@ async function main() {
           const res = await sup.runChecks(repoDir);
           for (const r of res.results) {
             process.stdout.write(`${r.result.code === 0 ? "PASS" : "FAIL"} ${r.check.name}
+`);
+            if (r.result.code !== 0) process.stdout.write(`${failedCheckTail(r.result)}
 `);
           }
           if (!res.ok) return 1;
@@ -31835,3 +31839,8 @@ void main().then((code) => {
 `);
   process.exit(1);
 });
+function failedCheckTail(result) {
+  const said = `${result.stderr ?? ""}
+${result.stdout ?? ""}`.trim().split(/\r?\n/).slice(-40).join("\n");
+  return said === "" ? "  (the check printed nothing)" : said.split("\n").map((l) => `  | ${l}`).join("\n");
+}
