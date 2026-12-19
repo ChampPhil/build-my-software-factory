@@ -88,7 +88,13 @@ export const claudeCodeDriver: HarnessDriver = {
         }),
         signal: AbortSignal.timeout(opts.timeoutMs ?? 60_000),
       });
-      if (!res.ok) throw new Error(`Anthropic Messages API failed with HTTP ${res.status}`);
+      if (!res.ok) {
+        // Anthropic says why in the body (a low balance, a bad model name). Without it a person only sees a number.
+        const said = await res.text().then((t) => {
+          try { return (JSON.parse(t) as { error?: { message?: string } }).error?.message ?? ""; } catch { return ""; }
+        }, () => "");
+        throw new Error(`Anthropic Messages API failed with HTTP ${res.status}${said.trim() === "" ? "" : `: ${said.trim().slice(0, 300)}`}`);
+      }
       const body = (await res.json()) as { content?: Array<{ type?: string; text?: string }> };
       return (body.content ?? []).filter((b) => b.type === "text" && b.text).map((b) => b.text).join("\n").trim();
     }

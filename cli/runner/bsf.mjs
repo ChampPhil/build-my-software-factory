@@ -20409,7 +20409,16 @@ ${out.stderr}`) : null;
         }),
         signal: AbortSignal.timeout(opts.timeoutMs ?? 6e4)
       });
-      if (!res.ok) throw new Error(`Anthropic Messages API failed with HTTP ${res.status}`);
+      if (!res.ok) {
+        const said = await res.text().then((t) => {
+          try {
+            return JSON.parse(t).error?.message ?? "";
+          } catch {
+            return "";
+          }
+        }, () => "");
+        throw new Error(`Anthropic Messages API failed with HTTP ${res.status}${said.trim() === "" ? "" : `: ${said.trim().slice(0, 300)}`}`);
+      }
       const body = await res.json();
       return (body.content ?? []).filter((b) => b.type === "text" && b.text).map((b) => b.text).join("\n").trim();
     }
