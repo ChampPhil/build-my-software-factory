@@ -289,7 +289,7 @@ body { overflow-wrap: break-word; }
 a.tr:hover, .tr:has(a:hover) { background: color-mix(in oklab, var(--sheet) 80%, var(--paper)); }
 .tr.th > * { white-space: nowrap; }
 .tr.th { color: var(--ink-3); font-size: .85rem; font-weight: 600; padding-block: .6rem; background: var(--paper); }
-.tr .t { display: grid; min-width: 0; }
+.tr .t { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .tr .t b { font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .tr .t a { text-decoration: none; }
 .tr .t a:hover { text-decoration: underline; }
@@ -1115,7 +1115,7 @@ h2.part { display: flex; align-items: baseline; gap: .6rem; margin: 2.25rem 0 .9
 .turn.f .prose.text, .turn.p .prose.text { white-space: normal; }
 
 /* ---------- Opening turn of a conversation ---------- */
-.opener { display: grid; gap: .35rem; }
+.opener { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
 .opener p { margin: 0; }
 .kind-pill { display: inline-block; font-size: .8rem; font-weight: 650; padding: .12rem .6rem; border-radius: 999px; background: var(--you-wash); color: var(--you); font-family: var(--ui, inherit); letter-spacing: 0; }
 .opener-title { font-weight: 680; font-size: 1.15em; line-height: 1.3; }
