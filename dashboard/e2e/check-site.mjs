@@ -185,7 +185,7 @@ try {
       await page.getByRole("button", { name: "Set it up" }).first().click();
       const dialog = page.getByRole("dialog", { name: /Set up your software factory/ });
       await dialog.waitFor();
-      const command = "npx build-software-factory init";
+      const command = "npx skills add ChampPhil/build-my-software-factory -g";
       check((await dialog.getByText(command, { exact: true }).count()) === 1, "Set it up shows the install command");
       await dialog.getByRole("button", { name: "Copy", exact: true }).first().click();
       await dialog.getByRole("button", { name: "Copied", exact: true }).waitFor();
