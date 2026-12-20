@@ -1,6 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { hasDiagram } from "../components/diagram";
 import { Prose } from "../components/prose";
 import { plainText, repoMediaPath } from "../lib/markdown";
 import { HOSTILE_PR_BODY, LONG_WORD } from "../lib/demo-hostile";
@@ -22,7 +25,8 @@ describe("factory text renders what GitHub renders", () => {
     expect(out).toMatch(/<ol>[\s\S]*<ul>[\s\S]*<\/ul>[\s\S]*<\/ol>/);
     expect(out).toContain('<div class="prose-table"><table>');
     expect(out).toContain('aria-label="Done"');
-    expect(out).toContain("x()");
+    expect(out).toContain("chat-code");
+    expect(out).toContain(">x</span>()");
   });
 
   it("starts a list at the number it was written with", () => {
@@ -39,10 +43,38 @@ describe("factory text renders what GitHub renders", () => {
     expect(out).not.toContain("javascript:");
   });
 
-  it("draws a mermaid block as a diagram, showing its source until mermaid has loaded", () => {
+  it("shows a quiet drawing box for a mermaid block, never its raw source while it loads", () => {
     const out = html("```mermaid\ngraph TD; A-->B\n```");
-    expect(out).toContain('class="diagram"');
-    expect(out).toContain("graph TD; A--&gt;B");
+    expect(out).toContain("diagram-wait");
+    expect(out).not.toContain("graph TD");
+    expect(out).not.toContain("could not be drawn");
+  });
+
+  it("puts a table in a framed, scrollable wrapper", () => {
+    const out = html("| Size | Note |\n|---|---|\n| Medium | ok |");
+    expect(out).toContain('class="prose-table"');
+    expect(out).toContain("<th>Size</th>");
+  });
+
+  it("finds diagrams so they can be loaded early", () => {
+    expect(hasDiagram("```mermaid\nA-->B\n```")).toBe(true);
+    expect(hasDiagram("```js\nx()\n```")).toBe(false);
+  });
+
+  it("keeps one markdown renderer: only prose.tsx imports react-markdown", () => {
+    const root = join(__dirname, "..");
+    const hits: string[] = [];
+    for (const dir of ["components", "app", "lib"]) {
+      const walk = (d: string): void => {
+        for (const f of readdirSync(d, { withFileTypes: true })) {
+          const full = join(d, f.name);
+          if (f.isDirectory()) walk(full);
+          else if (/\.tsx?$/.test(f.name) && /from "react-markdown"/.test(readFileSync(full, "utf8"))) hits.push(f.name);
+        }
+      };
+      try { walk(join(root, dir)); } catch { /* folder absent */ }
+    }
+    expect(hits).toEqual(["prose.tsx"]);
   });
 
   it("keeps a single newline as a line break in chat text, and not in a description", () => {

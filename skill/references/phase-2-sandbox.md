@@ -20,7 +20,7 @@ Follow `sandbox/2` strictly (all required fields must be present):
 - `egress` *(optional, informational)*: hostnames the repo is known to call (package registries, test API hosts). Nothing enforces it: the sandbox can reach the internet. Leave it out or `[]` if unsure; never present it as a network limit.
 - `cache_inputs`: lockfiles/manifests that key dependency caches (e.g., `["package-lock.json"]`, `["pyproject.toml", "uv.lock"]`, `["Cargo.lock"]`).
 - `caches`: directories to cache across runs (e.g., `["node_modules"]`, `[".venv"]`, `["target"]`).
-- `seed` *(optional)*: command to seed test fixtures/data after services start.
+- `seed` *(optional)*: command that loads a rich, realistic copy of a mature product's data after services start. Saved as files in the repo. See "Make the sandbox a grown-up copy of the product" below.
 
 ---
 
@@ -31,6 +31,31 @@ Write a concise, concrete, **100% repo-agnostic** guide telling the Blind Verifi
 - What real end-to-end **behavioral contracts** to exercise (input → real processing/state change → observable output).
 - What evidence to capture (CLI transcripts, HTTP/API responses, DB/state assertions, test output, diagrams, or screenshots when the repo has a visual UI).
 - **Never** assume the repo is a web app or invent browser/UI steps for a non-web repo.
+- What the seed data covers (kinds of records, states, roles, sizes), in plain words, so the verifier knows what is there.
+- Tell the verifier to look past the change itself: open the nearby screens, lists and outputs the seed fills, and report anything that looks broken when the data is full and messy.
+
+---
+
+## 2b. Make the sandbox a grown-up copy of the product
+
+A sandbox with three tidy records proves little. Aim for the product as it looks after a year of real use, as close to a one-to-one copy as this repo allows. Most bugs only show up when there is a lot of real-looking data.
+
+Plan the data for every shape of data the product holds: records, states, roles, settings and history. Cover the whole range:
+- Many records, and every state a record can be in (new, in progress, finished, failed, cancelled, deleted).
+- Very short and very long text. One list with many items and another with none.
+- Light users and heavy users. Old items and new items.
+- Awkward cases: missing fields, odd characters, names in other languages, dates around a month or year change, large numbers, items edited many times.
+- Content that reads like the real thing, never "test 1, test 2".
+
+A repo with no stored data (a library, a command line tool, a compiler) gets a rich set of real-looking inputs and the outputs they should produce.
+
+How to produce it:
+- Write the data yourself, once, during setup, in several passes (one pass per kind of data). Save it as files in the repo. The `seed` command loads those files.
+- Do not make `seed` call a model each time the sandbox starts. That would put a secret inside the sandbox, make every run differ, and cost money on every run.
+- Never copy real customer or production data. Never put secrets, real email addresses or real people's details in it. Invent them.
+- If a feature calls a model, store realistic results for it in the seed. The sandbox makes no model calls at run time.
+
+Prove it: run the seed from scratch twice and check the data is the same, the app starts, and the checks pass. Later, the owner can ask the Chief of Staff for richer data. That goes through normal review like any change.
 
 ---
 

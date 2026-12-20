@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkBreaks from "remark-breaks";
@@ -9,7 +10,8 @@ import remarkGfm from "remark-gfm";
 import { useAppOrNull } from "@/components/app";
 import { ProofFrame, ProofImage } from "@/components/proof-viewer";
 import { PlayIcon } from "@/components/ui";
-import { Diagram } from "@/components/diagram";
+import { CodeBlock } from "@/components/code-block";
+import { hasDiagram, preloadMermaid } from "@/components/diagram";
 import { readable, repoMediaPath } from "@/lib/markdown";
 import { kindWord, shortLabel, unavailableWords } from "@/lib/evidence";
 
@@ -164,6 +166,18 @@ export function rehypeAlerts() {
   return (tree: HNode): void => walk(tree);
 }
 
+/** What the text being drawn is part of: a message still being written, and whether it may hold running mockups. */
+const ProseContext = createContext<{ readonly live: boolean; readonly artifacts: boolean }>({ live: false, artifacts: false });
+
+function ProseCode({ className, children }: { className: string | undefined; children?: ReactNode }): ReactNode {
+  const { live, artifacts } = useContext(ProseContext);
+  return (
+    <CodeBlock className={className} live={live} artifacts={artifacts}>
+      {children}
+    </CodeBlock>
+  );
+}
+
 /** Links leave the dashboard in a new tab; a message's headings never outrank the page's own. */
 const COMPONENTS: Components = {
   a: ({ node: _n, ...p }) => <a {...p} target="_blank" rel="noopener noreferrer" />,
@@ -182,16 +196,9 @@ const COMPONENTS: Components = {
   input: ({ node: _n, checked, ...p }: ComponentProps<"input"> & { node?: unknown }) => (
     <input {...p} checked={checked === true} readOnly disabled aria-label={checked === true ? "Done" : "Not done"} />
   ),
-  code: ({ node: _n, className, children, ...p }) => {
-    // A code block's children are its text.
-    const text = typeof children === "string" ? children : Array.isArray(children) ? children.filter((c): c is string => typeof c === "string").join("") : "";
-    if (/(^|\s)language-mermaid(\s|$)/.test(className ?? "")) return <Diagram source={text.replace(/\n$/, "")} />;
-    return (
-      <code className={className} {...p}>
-        {children}
-      </code>
-    );
-  },
+  // A fenced block is drawn by CodeBlock (diagram, copy button, colours); the block's own <pre> would only nest inside it.
+  pre: ({ children }) => <>{children}</>,
+  code: ({ node: _n, className, children }) => <ProseCode className={className}>{children}</ProseCode>,
 };
 
 /**
@@ -200,15 +207,37 @@ const COMPONENTS: Components = {
  * text: the Markdown, or null for nothing.
  * breaks: keep a single newline as a line break, as GitHub does in comments. False for a pull request description.
  * className: extra classes on the wrapper, for example `serif` to set it in the factory's typeface.
+ * live: the message is still being written, so a diagram cut off in the middle is not yet a failure.
+ * artifacts: ```jsx-artifact blocks may run as small mockups. Only for the factory's own chat, never for text written by others.
  */
-export function Prose({ text, breaks = true, className }: { text: string | null | undefined; breaks?: boolean; className?: string }) {
+export function Prose({
+  text,
+  breaks = true,
+  className,
+  live = false,
+  artifacts = false,
+}: {
+  text: string | null | undefined;
+  breaks?: boolean;
+  className?: string;
+  live?: boolean;
+  artifacts?: boolean;
+}) {
   const md = readable(text);
   if (md === "") return null;
+  // Mermaid starts loading now, before the diagram is reached, so it is usually ready when it is needed.
+  if (hasDiagram(md)) void preloadMermaid();
   return (
-    <div className={className === undefined ? "prose" : `prose ${className}`}>
-      <ReactMarkdown remarkPlugins={breaks ? [remarkGfm, remarkBreaks] : [remarkGfm]} rehypePlugins={[rehypeRaw, [rehypeSanitize, defaultSchema], rehypeAlerts]} components={COMPONENTS}>
-        {md}
-      </ReactMarkdown>
-    </div>
+    <ProseContext.Provider value={{ live, artifacts }}>
+      <div className={className === undefined ? "prose" : `prose ${className}`}>
+        <ReactMarkdown
+          remarkPlugins={breaks ? [remarkGfm, remarkBreaks] : [remarkGfm]}
+          rehypePlugins={[rehypeRaw, [rehypeSanitize, defaultSchema], rehypeAlerts, [rehypeHighlight, { detect: false, ignoreMissing: true }]]}
+          components={COMPONENTS}
+        >
+          {md}
+        </ReactMarkdown>
+      </div>
+    </ProseContext.Provider>
   );
 }

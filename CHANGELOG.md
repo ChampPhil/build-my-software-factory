@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 — Tables and diagrams that look right, and richer sandbox data
+
+- **Tables in the chat now look like tables.** They used to show up as plain cells with faint lines, and short words in a narrow column broke in the middle ("Mediu m"). The cause was one style rule, "break a word anywhere", that squeezed columns down to a single letter. Words now only break when one is too long to fit on a line at all. Tables get clear borders, a bold header row and soft stripes, and scroll sideways when they are wider than the screen. The same fix is applied everywhere on the dashboard, and the Requests list no longer crushes its title column on a tablet-sized screen.
+- **Diagrams no longer flash their raw text.** A diagram used to show its source code first and then, a few seconds later, redraw as a picture. Now a quiet "Drawing the diagram…" box holds the place, the drawing tool loads ahead of time, and a diagram that was drawn once appears at once when you come back to it. While the factory is still writing a diagram, you see the box instead of half a sentence of code.
+- **The chat and the rest of the dashboard now share one way of showing text.** The chat had its own copy of the text renderer, which is why it missed tables, code blocks and diagrams the pull request pages got right. There is now one renderer, and a test fails if a second one appears.
+- **Setup now aims the sandbox at a grown-up copy of the product.** The skill, the docs and the instructions for the checker tell the setup agent to fill the sandbox with realistic data that looks like a product after a year of use: many records, every state, short and long text, busy and quiet users and awkward cases. It writes that data once, saves it as files in the repository for review, and the `seed` command loads it. No model is called when the sandbox starts, and no real customer data is copied in. The checker is told what the data covers and to look at nearby screens, not only at the change.
+
 ## 1.0.1 — Clearer errors
 
 - **A failed check now shows what it said, and the docs example for a database check works.** The cloud sandbox proof printed only "FAIL unit and integration tests" and nothing else, so the real cause was hidden. It now prints the last lines the check said. The docs also showed a database ready check that runs a tool the runner does not have; it now asks the database from inside its own container. Found by a real setup run.

@@ -32,6 +32,14 @@ The factory starts the machine every day, and when a push changes the recipe or 
 
 The sandbox can reach the internet. The factory keeps no list of allowed sites and enforces none. The `egress` field in the recipe is only a note. What protects your secrets is that agents never hold them, not a wall around the machine (see [Security](Security.md)).
 
+## The data in it
+
+An empty app hides bugs. So setup fills the sandbox with data that looks like the product after a year of real use: many records, every state, short and long text, busy users and quiet ones, and odd cases like missing fields or names in other languages.
+
+The setup agent writes this data itself, once, and saves it as files in the repository. The `seed` command loads them. The pull request that adds them is reviewed like any other change. No model is called when the sandbox starts, and no real customer data is ever copied in.
+
+The checker is told what the data covers, and is asked to look at nearby screens and outputs too, not only the change. You can ask the Chief of Staff for richer data at any time.
+
 ## What the agent sees
 
 The agent sees only its own scratch copy of the repository and a short sheet of facts about the machine: the ports and variables it may use. Secret values are never in that sheet, and any output returned to the agent has them replaced with `[redacted]`.
