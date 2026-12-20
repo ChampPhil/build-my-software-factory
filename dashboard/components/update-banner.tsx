@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { applyWorkflowUpdate, type UpdateStage } from "@/lib/apply-update";
 import { useApp } from "@/components/app";
+import { findFactoryUpdate } from "@/lib/factory-update";
 
 const WORDS: Readonly<Record<UpdateStage, string>> = {
   reading: "Getting the new files",
@@ -21,8 +22,25 @@ export function UpdateBanner() {
   const [stage, setStage] = useState<UpdateStage | null>(null);
   const [outcome, setOutcome] = useState<{ readonly text: string; readonly url?: string; readonly bad: boolean } | null>(null);
   const [finished, setFinished] = useState(false);
+  const waiting = app.pulls.state === "ready" ? findFactoryUpdate(app.pulls.data) : null;
 
-  if (pending === undefined || finished || app.demo) return null;
+  if (app.demo) return null;
+  if (pending === undefined && waiting !== null) {
+    return (
+      <div className="notes" data-testid="update-banner">
+        <p className="note" role="status">
+          <span>
+            <b>Factory version {waiting.version} is ready.</b>{" "}
+            {waiting.waitingHours >= 24
+              ? "It has been waiting for a day or more. Open it to see what is holding it up."
+              : "The factory is checking it and will install it by itself when the checks pass."}
+          </span>
+          <a className="btn small quiet" href={waiting.url} target="_blank" rel="noreferrer">See the update</a>
+        </p>
+      </div>
+    );
+  }
+  if (pending === undefined || finished) return null;
   const count = pending.files.length;
 
   async function run(): Promise<void> {
