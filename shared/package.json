@@ -1,6 +1,6 @@
 {
   "name": "@bsf/shared",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "The shapes of the factory's stored facts, and the functions that show them. The runner writes them; the dashboard reads them; both import this.",

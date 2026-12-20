@@ -31155,7 +31155,7 @@ function renderLocalCorrections(records) {
 }
 
 // src/cli.ts
-var VERSION = "1.0.0";
+var VERSION = "1.0.1";
 function parseArgs2(argv) {
   const positionals = [];
   const flags = {};
