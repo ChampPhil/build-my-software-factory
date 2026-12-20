@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3 — One way to install
+
+- **There is now one way to install: add the skill and tell your coding agent to set the factory up.** The README, the npm page, the Setup doc and the "Set it up" window on the website used to show two routes, running a command yourself or adding the skill. That made people choose, and the first route left the real work to them. Now each shows one command, `npx skills add ChampPhil/build-my-software-factory -g`, then one sentence to say to your agent. The agent runs everything else (installing, the sandbox, connecting your coding tool, the GitHub App, the setup pull request) and only stops for things only you can do, like signing in. The command line tool is still there, and the agent uses it; the Setup doc keeps one line for running it by hand.
+
 ## 1.0.2 — Tables and diagrams that look right, and richer sandbox data
 
 - **Tables in the chat now look like tables.** They used to show up as plain cells with faint lines, and short words in a narrow column broke in the middle ("Mediu m"). The cause was one style rule, "break a word anywhere", that squeezed columns down to a single letter. Words now only break when one is too long to fit on a line at all. Tables get clear borders, a bold header row and soft stripes, and scroll sideways when they are wider than the screen. The same fix is applied everywhere on the dashboard, and the Requests list no longer crushes its title column on a tablet-sized screen.

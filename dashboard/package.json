@@ -10,7 +10,7 @@
     "e2e": "node e2e/check-site.mjs"
   },
   "dependencies": {
-    "@bsf/shared": "1.0.2",
+    "@bsf/shared": "1.0.3",
     "@fontsource-variable/newsreader": "^5.3.0",
     "@fontsource-variable/schibsted-grotesk": "^5.3.0",
     "lucide-react": "^1.91.0",
