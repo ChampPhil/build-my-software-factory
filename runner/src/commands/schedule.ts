@@ -15,7 +15,7 @@ import { reapStaleLiveRefs } from "../live/live-publisher.js";
 import { ulid } from "../lib/ids.js";
 import { cronsOf } from "@bsf/shared";
 import { refreshPrices } from "../lib/price-refresh.js";
-import { runUpgrade } from "./upgrade.js";
+import { mergeOpenUpgrade, runUpgrade } from "./upgrade.js";
 
 export { readTrustedFactoryRepo } from "./official-files.js";
 
@@ -97,10 +97,14 @@ export async function runScheduleJob(opts: { readonly gh: GitHub; readonly repoD
   const store = new FactoryStore(opts.gh);
   const config = loadFactoryConfig(opts.repoDir);
   if (opts.job === "resume") {
-    // Hourly. One read of the factory's state; when nothing waits for a usage limit, that is all it does.
+    // Hourly. First, install a factory upgrade whose checks have passed, so a new version never waits
+    // for the daily upgrade run. It is one read when none is open. A failure here never stops the rest.
+    const merged = await mergeOpenUpgrade(opts.gh, opts.defaultBranch).catch(() => null);
+    const installedNote = merged?.startsWith("merged") ? `${merged}; ` : "";
+    // Then one read of the factory's state; when nothing waits for a usage limit, that is all it does.
     const r = await resumePausedItems({ gh: opts.gh, store, config, defaultBranch: opts.defaultBranch, driver: resolveHarness(config, process.env).driver });
-    if (r.resumed.length === 0 && r.stopped.length === 0) return { status: r.waiting === 0 ? "skipped: nothing is waiting for a usage limit" : `${r.waiting} waiting for a usage limit to reset` };
-    return { status: `carried on ${r.resumed.length}, stopped ${r.stopped.length}, still waiting ${r.waiting}`, ...(r.resumed[0] ? { workItemId: r.resumed[0] } : {}) };
+    if (r.resumed.length === 0 && r.stopped.length === 0) return { status: installedNote + (r.waiting === 0 ? (installedNote === "" ? "skipped: nothing is waiting for a usage limit" : "nothing is waiting for a usage limit") : `${r.waiting} waiting for a usage limit to reset`) };
+    return { status: `${installedNote}carried on ${r.resumed.length}, stopped ${r.stopped.length}, still waiting ${r.waiting}`, ...(r.resumed[0] ? { workItemId: r.resumed[0] } : {}) };
   }
   const state = await store.readState();
 
