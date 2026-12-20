@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/ui";
-import { CLI_INSTALL_COMMAND, copyText, SETUP_README_URL, SETUP_REQUEST, SKILL_INSTALL_COMMAND } from "@/lib/install";
+import { copyText, SETUP_README_URL, SETUP_REQUEST, SKILL_INSTALL_COMMAND } from "@/lib/install";
 
 /** How long "Copied" stays on the button before it says "Copy" again. */
 const COPIED_FOR_MS = 2200;
@@ -89,12 +89,7 @@ export function InstallSteps() {
   return (
     <ol className="install-steps">
       <li>
-        <h3>Run the CLI in your repository</h3>
-        <CopyLine text={CLI_INSTALL_COMMAND} label="CLI install command" prompt="$" />
-        <p className="install-hint">Installs the workflows, prompts, and runner via npm (Node 22+). Then run <code>npx build-software-factory connect</code> to connect Claude Code, Codex, Copilot, Antigravity, or 16+ API providers.</p>
-      </li>
-      <li>
-        <h3>Or add the thin agent skill and let your coding agent set it up</h3>
+        <h3>Add the skill, then ask your coding agent to set it up</h3>
         <CopyLine text={SKILL_INSTALL_COMMAND} label="Install command" prompt="$" />
         <CopyLine text={SETUP_REQUEST} label="What to say to your agent" />
         <p className="install-hint">Pure Markdown skill (zero bundled code). Works with Claude Code, Codex, Antigravity, Cursor, and Copilot — discovers your sandbox, connects your active harness, and opens one setup PR.</p>
@@ -113,7 +108,7 @@ export function InstallSteps() {
 export function InstallDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Set up your software factory" onClose={onClose} size="sheet" label="Set up your software factory">
-      <p className="install-lede">Two steps, both from your own machine. After that, everything runs in your GitHub Actions.</p>
+      <p className="install-lede">One command, then one sentence to your coding agent. After that, everything runs in your GitHub Actions.</p>
       <InstallSteps />
       <p className="install-needs">
         You need a GitHub repository you administer, the <code>gh</code> CLI signed in, and an Anthropic API key. The key goes on GitHub, as an Actions secret, never in the chat.

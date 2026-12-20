@@ -5,8 +5,10 @@
 It runs inside your own repository, on your own GitHub Actions, with the coding tool you already pay for. There is no server of ours in the middle and no new account. No agent ever holds your app's secrets, and none holds your GitHub write access (the one exception: GitHub Copilot on an organization repository uses the run's own GitHub token).
 
 ```bash
-npx build-software-factory init
+npx skills add ChampPhil/build-my-software-factory -g
 ```
+
+Then open your repo in your coding agent and say: **Set up the software factory on this repo.** Your agent does the rest.
 
 ---
 
@@ -118,27 +120,17 @@ It works on a phone: every page is checked at 360, 390 and 412 pixels, in light 
 
 ## Install
 
-**Option 1: the CLI (works everywhere)**
-
-```bash
-npx build-software-factory init
-npx build-software-factory connect
-npx build-software-factory setup-app --repo owner/name
-```
-
-`init` copies the factory into your repo (when you are on your default branch it first makes a new branch, so it never writes there), `connect` links the coding tool you run, and `setup-app` creates the repository's GitHub App in one click.
-
-**Option 2: the setup skill (pure Markdown, no bundled code)**
+Two steps. Your coding agent (Claude Code, Codex, Antigravity, Cursor, Copilot…) does all the work.
 
 ```bash
 npx skills add ChampPhil/build-my-software-factory -g
 ```
 
-Open your repo in your coding agent (Claude Code, Codex, Antigravity, Cursor, Copilot…) and say:
+Open your repo in your agent and say:
 
 > **Set up the software factory on this repo.**
 
-The agent runs `init`, inspects your codebase, writes and proves `sandbox.json` and `how-to-verify.md`, connects your harness and opens the setup pull request. Merge it, and the factory is live.
+The agent reads your codebase, installs the factory on a new branch, writes and proves the sandbox recipe (`sandbox.json` and `how-to-verify.md`), connects your coding tool, creates the repository's GitHub App and opens the setup pull request. It only stops to ask you for the things nobody else can do, such as signing in or pasting a key into GitHub. Merge the pull request, and the factory is live.
 
 ## Documentation
 

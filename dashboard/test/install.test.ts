@@ -56,10 +56,12 @@ describe("the words a person is told to use", () => {
   });
 
   it("are the same in the README and the Setup doc", () => {
-    for (const file of ["README.md", "docs/Setup.md"]) {
-      expect(read(file), file).toContain(CLI_INSTALL_COMMAND);
+    for (const file of ["README.md", "docs/Setup.md", "cli/README.md"]) {
       expect(read(file), file).toContain(SKILL_INSTALL_COMMAND);
     }
+    // One way in: the skill. The CLI is what the agent runs, not a second install route.
+    expect(read("README.md")).not.toContain(CLI_INSTALL_COMMAND);
+    expect(read("cli/README.md")).not.toContain(CLI_INSTALL_COMMAND);
     expect(read("README.md")).toContain(SETUP_REQUEST.replace(/\.$/, ""));
   });
 

@@ -9,17 +9,13 @@ Two parts do the work:
 
 ## Installing
 
-Run the CLI in your repository:
-
-```bash
-npx build-software-factory init
-```
-
-Or add the skill, so your coding agent drives setup for you:
+Add the skill, then ask your coding agent to set the factory up:
 
 ```bash
 npx skills add ChampPhil/build-my-software-factory -g
 ```
+
+The agent runs the CLI for you. If you ever need to run it by hand (for example in a script), `npx build-software-factory init` does the first step.
 
 By default, `init` never writes to the default branch (`--no-branch` turns that off). When you are on the default branch it makes the branch `factory/install` (or `factory/update` if a factory is already there) and puts the factory's files on it: the runner in `.factory/bin/`, the five prompts in `.factory/prompts/`, starter definition files in `.factory/definition/` and `.factory/guardrails/`, and the four workflows in `.github/workflows/` (`factory-chat.yml`, `factory-check.yml`, `factory-schedule.yml`, `factory-work.yml`). The workflows keep almost no logic of their own. Their steps start `./.factory/bin/bsf`. The one other command posts the notice on pull requests from forks.
 
