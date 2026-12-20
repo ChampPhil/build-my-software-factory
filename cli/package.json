@@ -1,6 +1,6 @@
 {
   "name": "build-software-factory",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Turn any GitHub repository into a repo-agnostic autonomous software factory — universal sandbox/2, 4-kind guardrails, Chief of Staff chat UI, and any coding harness.",
   "license": "Apache-2.0",
   "type": "module",

@@ -10,17 +10,13 @@ import {
   saveOptimisticChats,
   type RecentChatSummary,
 } from "@/lib/optimistic-chats";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import rehypeHighlight from "rehype-highlight";
-import { codeLanguage, nodeText } from "../lib/code-block";
+import { Prose } from "@/components/prose";
 import {
   ArrowDown,
   ArrowUp,
   Check,
   ChevronDown,
   ChevronRight,
-  Copy,
   Download,
   FileCode2,
   FileText,
@@ -64,8 +60,6 @@ import { PausedCard } from "@/components/paused";
 import { isPausedItem, suggestsGuardrail } from "@/lib/paused";
 import { lineText } from "@/components/live-feed";
 import { TrajectoryDrawer } from "@/components/trajectory-drawer";
-import { Diagram } from "@/components/diagram";
-import { JsxSandbox } from "@/components/jsx-sandbox";
 import { checksLine, clampSummary, fileSize, groupProof, resultHeadline } from "@/lib/result-card";
 import { failureWords, runOperation, type OperationWorld } from "@/lib/chat-operations";
 import { OperationList } from "@/components/chat-operations";
@@ -236,40 +230,6 @@ function MediaArtifactCard({
   );
 }
 
-function CodeBlock({ children, className }: { readonly children?: React.ReactNode | undefined; readonly className?: string | undefined }) {
-  const [copied, setCopied] = useState(false);
-  const lang = codeLanguage(className);
-  const text = nodeText(children);
-
-  if (lang === "mermaid" && text.trim()) {
-    return <Diagram source={text.trim()} />;
-  }
-  if ((lang === "jsx-artifact" || lang === "tsx-artifact" || lang === "react") && text.trim()) {
-    return <JsxSandbox code={text.trim()} />;
-  }
-
-  const copy = () => {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1_600);
-    }
-  };
-  if (!lang && !text.includes("\n")) return <code className={className}>{children}</code>;
-  return (
-    <div className="chat-code">
-      <div className="chat-code-bar">
-        <span>{lang || "code"}</span>
-        <button type="button" className="chat-copy-btn" onClick={copy}>
-          {copied ? <Check size={13} /> : <Copy size={13} />}
-          <span>{copied ? "Copied" : "Copy"}</span>
-        </button>
-      </div>
-      <pre><code className={className}>{children}</code></pre>
-    </div>
-  );
-}
-
 function ToolAccordion({ pills, streaming }: { readonly pills: readonly { readonly tool: string; readonly label: string }[]; readonly streaming?: boolean }) {
   const [open, setOpen] = useState(false);
   if (pills.length === 0) return null;
@@ -336,7 +296,7 @@ function SpecCard({
         </div>
       </div>
       <div className="chat-spec-body">
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{spec.spec_markdown}</ReactMarkdown>
+        <Prose text={spec.spec_markdown} />
       </div>
       <div className="chat-spec-foot">
         <span className="muted small">
@@ -673,7 +633,7 @@ function PipelineResultView({
 
       {result.summary.trim() !== "" && (
         <div className="chat-result-summary">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{summary.more ? `${summary.short} …` : summary.short}</ReactMarkdown>
+          <Prose text={summary.more ? `${summary.short} …` : summary.short} />
         </div>
       )}
 
@@ -1378,15 +1338,7 @@ export function ChatWorkspace() {
                         <div className="chat-assistant-body">
                           {turn.tool_summary && <ToolAccordion pills={turn.tool_summary} />}
                           {turn.text && (
-                            <div className="chat-prose">
-                              <ReactMarkdown
-                                remarkPlugins={[remarkGfm]}
-                                rehypePlugins={[rehypeHighlight]}
-                                components={{ code: CodeBlock }}
-                              >
-                                {turn.text}
-                              </ReactMarkdown>
-                            </div>
+                            <Prose className="chat-prose" text={turn.text} artifacts />
                           )}
                           {turn.artifacts && turn.artifacts.length > 0 && (
                             <div className="chat-artifacts-grid">
@@ -1486,11 +1438,7 @@ export function ChatWorkspace() {
                     <div className="chat-assistant-body">
                       <ToolAccordion pills={liveChat.tool_pills ?? [{ tool: "chat", label: liveChat.stage }]} streaming />
                       {liveChat.streaming_markdown && (
-                        <div className="chat-prose">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]} components={{ code: CodeBlock }}>
-                            {liveChat.streaming_markdown}
-                          </ReactMarkdown>
-                        </div>
+                        <Prose className="chat-prose" text={liveChat.streaming_markdown} live artifacts />
                       )}
                     </div>
                   </article>

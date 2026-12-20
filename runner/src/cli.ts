@@ -40,7 +40,7 @@ import {
   uninstallLocalHook,
 } from "./local/memex-sync.js";
 
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 
 interface ParsedArgs {
   readonly positionals: string[];

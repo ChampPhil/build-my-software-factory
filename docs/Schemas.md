@@ -118,7 +118,7 @@ pipelines:
 
 ## Sandbox recipe (`.factory/sandbox/sandbox.json`, `sandbox/2`)
 
-Required: `schema`, `runs_on`, `setup`, `services`, `daemons`, `checks`, `env`, `cache_inputs`, `caches`. Optional: `egress`, `seed`. See [The Sandbox](<The Sandbox.md>).
+Required: `schema`, `runs_on`, `setup`, `services`, `daemons`, `checks`, `env`, `cache_inputs`, `caches`. Optional: `egress`, `seed`. The `seed` command should load a rich, realistic copy of a mature product, saved as files in the repo and loaded by this command. See [The Sandbox](<The Sandbox.md>).
 
 ```json
 {
