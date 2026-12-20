@@ -30217,9 +30217,11 @@ async function runScheduleJob(opts) {
   const store = new FactoryStore(opts.gh);
   const config = loadFactoryConfig(opts.repoDir);
   if (opts.job === "resume") {
+    const merged = await mergeOpenUpgrade(opts.gh, opts.defaultBranch).catch(() => null);
+    const installedNote = merged?.startsWith("merged") ? `${merged}; ` : "";
     const r = await resumePausedItems({ gh: opts.gh, store, config, defaultBranch: opts.defaultBranch, driver: resolveHarness(config, process.env).driver });
-    if (r.resumed.length === 0 && r.stopped.length === 0) return { status: r.waiting === 0 ? "skipped: nothing is waiting for a usage limit" : `${r.waiting} waiting for a usage limit to reset` };
-    return { status: `carried on ${r.resumed.length}, stopped ${r.stopped.length}, still waiting ${r.waiting}`, ...r.resumed[0] ? { workItemId: r.resumed[0] } : {} };
+    if (r.resumed.length === 0 && r.stopped.length === 0) return { status: installedNote + (r.waiting === 0 ? installedNote === "" ? "skipped: nothing is waiting for a usage limit" : "nothing is waiting for a usage limit" : `${r.waiting} waiting for a usage limit to reset`) };
+    return { status: `${installedNote}carried on ${r.resumed.length}, stopped ${r.stopped.length}, still waiting ${r.waiting}`, ...r.resumed[0] ? { workItemId: r.resumed[0] } : {} };
   }
   const state = await store.readState();
   if (opts.job === "upgrade") {
@@ -31155,7 +31157,7 @@ function renderLocalCorrections(records) {
 }
 
 // src/cli.ts
-var VERSION = "1.0.3";
+var VERSION = "1.0.4";
 function parseArgs2(argv) {
   const positionals = [];
   const flags = {};

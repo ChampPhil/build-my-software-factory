@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 — Upgrades install within the hour
+
+- **A new factory version now installs within the hour, not the next day.** The factory opens its own upgrade pull request, and its checks pass in minutes, but the pull request then sat until the next daily upgrade check. The hourly job now merges an upgrade whose checks have passed. A failing one is still left for a person.
+- **The dashboard now says when a new version is on its way.** It shows "Factory version X is ready" with a link while the upgrade pull request is open, and says so when one has waited a day.
+
 ## 1.0.3 — One way to install
 
 - **There is now one way to install: add the skill and tell your coding agent to set the factory up.** The README, the npm page, the Setup doc and the "Set it up" window on the website used to show two routes, running a command yourself or adding the skill. That made people choose, and the first route left the real work to them. Now each shows one command, `npx skills add ChampPhil/build-my-software-factory -g`, then one sentence to say to your agent. The agent runs everything else (installing, the sandbox, connecting your coding tool, the GitHub App, the setup pull request) and only stops for things only you can do, like signing in. The command line tool is still there, and the agent uses it; the Setup doc keeps one line for running it by hand.

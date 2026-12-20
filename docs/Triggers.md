@@ -25,7 +25,7 @@ The four workflows in `.github/workflows/` listen for these events. Each one onl
 2. Hardening, every second day. It only starts when there is something new to learn from: a correction, or a failed run.
 3. Upgrade check, daily. It looks for a newer release of the factory and upgrades the factory by itself (see [Setup](Setup.md)). The same tick refreshes the model price list the spending cap uses (see [Budget](Budget.md)).
 4. Sandbox check, daily, and on any push that changes the recipe or a file its caches are built from.
-5. Usage-limit resume, hourly. It ends in seconds when nothing is waiting. See below.
+5. Usage-limit resume, hourly. It first merges a factory upgrade pull request whose checks have passed, so a new version never waits for the daily upgrade check. Then it ends in seconds when nothing is waiting for a usage limit. See below.
 
 Running the workflow by hand with a job name runs that job; with no name it runs tidy, hardening, the upgrade check and the resume check.
 
