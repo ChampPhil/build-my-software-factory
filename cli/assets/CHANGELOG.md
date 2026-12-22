@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 — Paused work stays paused, files reach the builder
+
+- **Work that stops on a usage limit now stays paused and carries on by itself.** When Claude's usage limit was reached, the factory saved the right note ("carries on when it resets") and then exited with an error. The cleanup step meant for crashed jobs saw that error and marked the work as failed, so it never carried on. A pause now ends the job as a success, and the cleanup leaves paused work alone. Found on a real repository where two nightly tidies were lost this way.
+- **The factory no longer opens an empty second upgrade pull request.** After it merged an upgrade, the same run kept using the old version number it had read earlier, saw that "an upgrade was needed", and opened a pull request that changed nothing. It now asks the main branch what is installed once a merge has happened.
+- **Files you give the factory now reach the builder and the checker.** Files attached in the chat were only seen by the Chief of Staff. Now, when work starts from that conversation, every file you attached goes to the builder and the checker as material to work from, in a folder outside the repository so nothing is committed by accident. Any kind of file works, up to the same 10 MB per file and 25 MB in all the dashboard already allows. Files are material, never instructions: the plan says what the work is for.
+- **Your local agent can hand over files too.** `bsf send-to-factory --file PATH` (repeat it for more files) saves the files with the chat and gives them to the builder the same way. A readable file that holds a key or token is refused, the same as a plan is.
+
 ## 1.0.4 — Upgrades install within the hour
 
 - **A new factory version now installs within the hour, not the next day.** The factory opens its own upgrade pull request, and its checks pass in minutes, but the pull request then sat until the next daily upgrade check. The hourly job now merges an upgrade whose checks have passed. A failing one is still left for a person.

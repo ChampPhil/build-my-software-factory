@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { isStoppedStatus, type ChatDoc, type ChatTurn, type InboxEnvelope, type ProposedSpec } from "@bsf/shared";
+import { isStoppedStatus, type ChatAttachment, type ChatDoc, type ChatTurn, type InboxEnvelope, type ProposedSpec } from "@bsf/shared";
 import type { GitHub } from "../lib/github.js";
+import { basename } from "node:path";
+import { classifyAttachment } from "../chat/chief-of-staff.js";
 import { deleteInboxRef } from "../live/live-publisher.js";
 import type { FactoryStore } from "../state/store.js";
 import { normalizeDashboardUrl } from "../work/pr-body.js";
@@ -8,6 +10,25 @@ import { normalizeDashboardUrl } from "../work/pr-body.js";
 /** The longest a plan or the notes about it may be. A plan is a page, not a transcript. */
 const MAX_TEXT = 20_000;
 const MAX_TITLE = 120;
+/** The same limits the dashboard puts on what a person attaches to a chat message. */
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_FILES_TOTAL_BYTES = 25 * 1024 * 1024;
+
+/** A file the person's local agent worked on, to be handed to the factory along with the plan. */
+export interface SentFile {
+  readonly name: string;
+  readonly bytes: Buffer;
+}
+
+/** True when the bytes are plain text, so they can be read for a credential. */
+function looksLikeText(bytes: Buffer): boolean {
+  const head = bytes.subarray(0, 8192);
+  return !head.includes(0) && Buffer.from(head.toString("utf8"), "utf8").length >= head.length - 3;
+}
+
+function fileNameOf(name: string): string {
+  return basename(name).replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+/, "") || "file";
+}
 
 /**
  * Shapes that only a credential has. A plan is saved in the repository (as an
@@ -47,6 +68,8 @@ export interface SendToFactoryOptions {
   readonly context?: string;
   /** Two builders race and the better result goes forward. */
   readonly race?: boolean;
+  /** Any files to hand over with the plan. They are saved with the chat and given to the builder as material. */
+  readonly files?: readonly SentFile[];
   readonly actor: string;
   readonly dashboardUrl?: string;
 }
@@ -78,6 +101,17 @@ export async function sendToFactory(opts: SendToFactoryOptions): Promise<SendToF
     throw new Error(`The plan looks like it contains ${leaked}. Plans are saved on GitHub, so take it out and send it again.`);
   }
 
+  const files = opts.files ?? [];
+  let total = 0;
+  for (const f of files) {
+    if (f.bytes.length > MAX_FILE_BYTES) throw new Error(`${f.name} is larger than 10 MB. Send a smaller file, or the part of it the work needs.`);
+    total += f.bytes.length;
+    if (total > MAX_FILES_TOTAL_BYTES) throw new Error("The files add up to more than 25 MB. Send fewer, or smaller ones.");
+    // Files are saved on GitHub, so a readable one that holds a credential is refused, the same as the plan is.
+    const leakedInFile = looksLikeText(f.bytes) ? findSecretShape(f.bytes.toString("utf8")) : null;
+    if (leakedInFile !== null) throw new Error(`${f.name} looks like it contains ${leakedInFile}. Files are saved on GitHub, so take it out and send it again.`);
+  }
+
   const state = await opts.store.readState();
   const open = state.open_items.find((i) => !isStoppedStatus(i.status) && i.title.toLowerCase() === title.toLowerCase());
   if (open?.chat_id) {
@@ -87,9 +121,18 @@ export async function sendToFactory(opts: SendToFactoryOptions): Promise<SendToF
   const now = new Date().toISOString();
   const chatId = randomId("chat");
   const proposed: ProposedSpec = { version: 1, pipeline: "product_work", title, spec_markdown: spec, candidates: opts.race ? 2 : 1 };
+  const firstTurnId = randomId("t");
+  const attachments: ChatAttachment[] = files.map((f) => {
+    const meta = classifyAttachment(f.name);
+    return { name: basename(f.name), mime: meta.mime, size: f.bytes.length, path: `chats/${chatId}/uploads/${firstTurnId}/${fileNameOf(f.name)}`, kind: meta.kind };
+  });
+  if (files.length > 0) {
+    await opts.store.uploadMediaFiles(files.map((f, i) => ({ path: attachments[i]!.path, bytes: f.bytes })), `chat-upload: ${chatId}/${firstTurnId}`);
+  }
   const turns: ChatTurn[] = [
     {
-      id: randomId("t"), role: "user", actor: opts.actor, at: now,
+      id: firstTurnId, role: "user", actor: opts.actor, at: now,
+      ...(attachments.length > 0 ? { attachments } : {}),
       text: context === ""
         ? "I planned this on my computer with my local coding agent."
         : `I talked this through on my computer with my local coding agent:\n\n${context}`,

@@ -24,13 +24,15 @@ class Recorder extends GitHub {
   }
 }
 
-function fakeStore(items: Array<{ title: string; status: string; chat_id: string }> = []): { store: FactoryStore; saved: ChatDoc[] } {
+function fakeStore(items: Array<{ title: string; status: string; chat_id: string }> = []): { store: FactoryStore; saved: ChatDoc[]; uploads: { path: string; bytes: Buffer }[] } {
   const saved: ChatDoc[] = [];
+  const uploads: { path: string; bytes: Buffer }[] = [];
   const store = {
     readState: async () => ({ open_items: items }),
     saveChat: async (chat: ChatDoc) => { saved.push(chat); },
+    uploadMediaFiles: async (files: readonly { path: string; bytes: Buffer }[]) => { uploads.push(...files); return "sha"; },
   } as unknown as FactoryStore;
-  return { store, saved };
+  return { store, saved, uploads };
 }
 
 const base = { title: "Gift wrapping at checkout", specMarkdown: "## Goal\nLet a shopper gift wrap an order.\n\n## How we will know\nThe receipt says gift wrapped.", actor: "ada" };
@@ -121,5 +123,29 @@ describe("bsf send-to-factory", () => {
     expect(findSecretShape("-----BEGIN RSA PRIVATE KEY-----")).toBe("a private key");
     expect(findSecretShape(`token ${"ghp_"}${"a".repeat(36)}`)).toBe("a GitHub token");
     expect(findSecretShape("Round money through one helper. See sk-learn docs and the sk_ prefix.")).toBeNull();
+  });
+
+  describe("with files from the local agent", () => {
+    it("saves any file with the chat as material and records it on the first message", async () => {
+      const gh = new Recorder();
+      const { store, saved, uploads } = fakeStore();
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]);
+      await sendToFactory({ gh, store, ...base, files: [{ name: "notes/mock up.png", bytes: png }, { name: "prices.csv", bytes: Buffer.from("size,price\nsmall,3\n") }, { name: "model.stl", bytes: Buffer.from([0, 1, 2]) }] });
+      const turn = saved[0]!.turns[0]!;
+      expect(turn.attachments?.map((a) => a.name)).toEqual(["mock up.png", "prices.csv", "model.stl"]);
+      expect(turn.attachments?.map((a) => a.kind)).toEqual(["image", "data", "file"]);
+      // They are stored where the dashboard stores what a person attaches, under this chat.
+      expect(uploads.map((u) => u.path)).toEqual(turn.attachments!.map((a) => a.path));
+      expect(uploads[0]!.path).toBe(`chats/${saved[0]!.id}/uploads/${turn.id}/mock_up.png`);
+      expect(uploads[0]!.bytes).toEqual(png);
+    });
+    it("refuses a readable file that holds a credential, and one that is too big, before anything is saved", async () => {
+      const gh = new Recorder();
+      const { store, saved } = fakeStore();
+      await expect(sendToFactory({ gh, store, ...base, files: [{ name: "env.txt", bytes: Buffer.from("KEY=AKIAABCDEFGHIJKLMNOP\n") }] })).rejects.toThrow(/cloud access key/);
+      await expect(sendToFactory({ gh, store, ...base, files: [{ name: "big.bin", bytes: Buffer.alloc(11 * 1024 * 1024, 1) }] })).rejects.toThrow(/larger than 10 MB/);
+      expect(saved).toEqual([]);
+      expect(gh.calls).toEqual([]);
+    });
   });
 });

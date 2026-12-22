@@ -47,10 +47,13 @@ export async function runUpgrade(opts: { readonly gh: GitHub; readonly repoDir: 
   if (!upstream) return { status: "skipped: the factory's own repository is not named in factory-schedule.yml" };
   const versionFile = join(repoDir, ".factory", "bin", "VERSION");
   if (!existsSync(versionFile)) return { status: "skipped: no installed version found" };
-  const installed = readFileSync(versionFile, "utf8").trim();
+  let installed = readFileSync(versionFile, "utf8").trim();
 
   // A finished upgrade comes first: an open one is merged once its checks pass, then looked at again.
   const finished = await mergeOpenUpgrade(gh, defaultBranch);
+  // This run's checkout was taken before that merge, so its VERSION file is out of date once one happened. What is installed
+  // now is what the default branch says. Going on with the old number would open a second pull request for the same release.
+  installed = await installedAfterMerge(gh, defaultBranch, installed, finished);
 
   const release = await gh.get<{ tag_name?: string }>(`repos/${upstream}/releases/latest`).catch(() => null);
   const tag = release?.tag_name;
@@ -133,6 +136,16 @@ export async function runUpgrade(opts: { readonly gh: GitHub; readonly repoDir: 
   const from = installed.split(/\s+/)[0] ?? "";
   const pr = await writeUpgradePull({ gh, defaultBranch, defaultHead, files: mine, mode, from, to: version, waitingWorkflows: workflowFiles.length });
   return { status: `opened upgrade pull request #${pr} for ${version}.${waiting}`, pr };
+}
+
+/**
+ * The version that is installed once a merge may have happened in this run. The checkout this run started from does not
+ * show the merge, so when one happened the default branch is asked, and the old number is kept only if it cannot answer.
+ */
+export async function installedAfterMerge(gh: GitHub, defaultBranch: string, fromCheckout: string, finished: string | null): Promise<string> {
+  if (!finished?.startsWith("merged")) return fromCheckout;
+  const now = await gh.get<Blob>(`repos/${gh.repo}/contents/.factory/bin/VERSION?ref=${encodeURIComponent(defaultBranch)}`).then((b) => lf(decode(b).toString("utf8")).trim(), () => "");
+  return now !== "" ? now : fromCheckout;
 }
 
 /** Records, or clears, the workflow files only a person's sign-in can finish. Written only when it changes. */

@@ -47,6 +47,7 @@ import {
 } from "../guardrails/engine.js";
 import { baselineChanges } from "../guardrails/baseline.js";
 import { deleteInboxRef, LivePublisher, pollInboxEnvelopes, reapStaleLiveRefs } from "../live/live-publisher.js";
+import { materializeMaterials } from "./materials.js";
 import { FactoryStore, loadFactoryConfig, loadPolicyConfig } from "../state/store.js";
 import { startQueuedRuns } from "./dispatch.js";
 import { ranLine, renderPrBody, type DiffStatSummary } from "./pr-body.js";
@@ -273,6 +274,9 @@ async function superviseWorkItem(opts: WorkRunOptions): Promise<WorkRunResult> {
   const canonicalWorkspace = process.platform === "linux" ? opts.repoDir : ensureCanonicalWorkspaceLink(opts.repoDir, join(scratchRoot, "bsf-workspace"));
   mkdirSync(builderHome, { recursive: true });
   mkdirSync(verifierHome, { recursive: true });
+  // Whatever the person attached to the conversation this work came from, laid out for the builder and the verifier.
+  const materials = await materializeMaterials({ store, chatId: item.chat_id, intoDir: join(scratchRoot, "materials") });
+  const materialsEnv = materials.dir === null ? {} : { extraEnv: materials.env };
 
   const supervisor = new SandboxSupervisor(opts.repoDir, recipe, sandboxSecrets);
   // One live line for each item of the sandbox's recipe while it starts, so a long step never looks frozen.
@@ -471,7 +475,7 @@ async function superviseWorkItem(opts: WorkRunOptions): Promise<WorkRunResult> {
           gitOut(opts.repoDir, ["worktree", "add", "--detach", wtDir, baseSha]);
           createdWorktrees.push(wtDir);
           const cEnvSheet = supervisor.renderEnvCheatSheet(wtDir, cOut);
-          const cPrompt = `${item.spec_markdown}\n\n${cEnvSheet}`;
+          const cPrompt = [item.spec_markdown, materials.note, cEnvSheet].filter(Boolean).join("\n\n");
 
           const bOut = await runHarnessSession(harness, {
             role: "builder",
@@ -484,6 +488,7 @@ async function superviseWorkItem(opts: WorkRunOptions): Promise<WorkRunResult> {
             budgetUsd: Math.max(0.05, (allowanceUsd - totalSpent) / 2),
             omitThinking,
             timeoutMs: config.limits.step_time_budget_sec * 1000,
+            ...materialsEnv,
             forbiddenSecrets,
             signal: abortController.signal,
             onLiveEvent: (ev, s) => live.pushLine({ ...ev, text: `[${candidate}] ${ev.text}` }, totalSpent + s),
@@ -597,6 +602,7 @@ async function superviseWorkItem(opts: WorkRunOptions): Promise<WorkRunResult> {
             ...(sel.mode === "judge_both" ? [buildTournamentVerifierSection(resA.outcome, resB.outcome), ""] : []),
             "## Changed Files", judgeTarget.changedFiles.map((f) => `- ${f}`).join("\n") || "- (none)",
             ...(runtimeRules.length > 0 ? ["", "## Active Runtime Guardrails", ...runtimeRules.map((r) => `- **${r.title}** (\`${r.id}\`): ${r.check}`)] : []),
+            ...(materials.note ? ["", materials.note] : []),
             "", judgeEnvSheet,
           ].join("\n");
 
@@ -606,6 +612,7 @@ async function superviseWorkItem(opts: WorkRunOptions): Promise<WorkRunResult> {
             workspaceDir: judgeTarget.worktreeDir, homeDir: verifierHome, outDir: judgeOutDir,
             budgetUsd: Math.max(0.05, allowanceUsd - totalSpent), omitThinking,
             timeoutMs: config.limits.step_time_budget_sec * 1000, forbiddenSecrets,
+            ...materialsEnv,
             signal: abortController.signal,
             onLiveEvent: (ev, s) => live.pushLine(ev, totalSpent + s),
           });
@@ -662,6 +669,7 @@ async function superviseWorkItem(opts: WorkRunOptions): Promise<WorkRunResult> {
         : "";
       const prompt = [
         builderSessionId ? "" : item.spec_markdown,
+        builderSessionId ? "" : materials.note,
         carryOn,
         feedbackForNextAttempt ? `## Defects / Feedback to Fix (Attempt ${attempt})\n\n${feedbackForNextAttempt}` : "",
         envSheet,
@@ -680,6 +688,7 @@ async function superviseWorkItem(opts: WorkRunOptions): Promise<WorkRunResult> {
         ...(metered ? { budgetFile: join(opts.repoDir, ".bsf-budget") } : {}),
         resumeSessionId: builderSessionId,
         timeoutMs: config.limits.step_time_budget_sec * 1000,
+        ...materialsEnv,
         forbiddenSecrets,
         signal: abortController.signal,
         pollSteer: async () => {
@@ -845,6 +854,7 @@ async function superviseWorkItem(opts: WorkRunOptions): Promise<WorkRunResult> {
         "# Spec to Verify", "", item.spec_markdown, "",
         "## Changed Files", changedFiles.map((f) => `- ${f}`).join("\n") || "- (none)",
         ...(runtimeRules.length > 0 ? ["", "## Active Runtime Guardrails", ...runtimeRules.map((r) => `- **${r.title}** (\`${r.id}\`): ${r.check}`)] : []),
+        ...(materials.note ? ["", materials.note] : []),
         "", verifierEnvSheet,
       ].join("\n");
 
@@ -861,6 +871,7 @@ async function superviseWorkItem(opts: WorkRunOptions): Promise<WorkRunResult> {
           budgetUsd: Math.max(0.05, allowanceUsd - totalSpent),
           omitThinking,
           timeoutMs: config.limits.step_time_budget_sec * 1000,
+          ...materialsEnv,
           forbiddenSecrets,
           signal: abortController.signal,
           onLiveEvent: (ev, s) => live.pushLine(ev, totalSpent + s),
@@ -1235,6 +1246,9 @@ export async function markWorkItemAborted(opts: {
   const store = new FactoryStore(opts.gh);
   const item = await store.readWorkItem(opts.workItemId);
   if (!item || (item.status !== "queued" && item.status !== "running")) return false;
+  // A work item that stopped on a usage limit is waiting on purpose and carries on by itself. The job that
+  // saved that pause is not a crashed one, so this must not turn the pause into a failure.
+  if (item.paused) return false;
   const now = new Date().toISOString();
   await store.saveWorkAndRun({
     ...item,

@@ -398,6 +398,17 @@ describe("B33: a killed job still closes its work item", () => {
     expect(seen.turns[0].text).toContain("The job timed out");
   });
 
+  it("leaves a paused item alone: a usage-limit pause is not a crash", async () => {
+    const { markWorkItemAborted } = await import("../src/work/work-loop.js");
+    const seen = { saved: [] as any[] };
+    hooks.store = {
+      readWorkItem: async () => ({ id: "wi_1", title: "Tidy", status: "queued", paused: { until: "2026-03-10T15:00:00Z", reason_plain: "Claude's usage limit was reached.", hits: 1, first_hit_at: "2026-03-10T14:50:00Z" }, updated_at: "" }),
+      saveWorkAndRun: async (item: any) => void seen.saved.push(item),
+    };
+    await expect(markWorkItemAborted({ gh, workItemId: "wi_1", reason: "Workflow job ended unexpectedly (failure)." })).resolves.toBe(false);
+    expect(seen.saved).toEqual([]);
+  });
+
   it.each(["pr_open", "escalated", "blocked"])("leaves a finished %s item alone", async (status) => {
     const { markWorkItemAborted } = await import("../src/work/work-loop.js");
     const seen = fakeStore(status);

@@ -47,10 +47,12 @@ Write the plan to a temporary file **outside the repository** (for example in th
   --title "<a short name for the work>" \
   --spec-file <path to the plan> \
   --context-file <path to the notes> \
+  [--file <path to a file> ...] \
   [--race]
 ```
 
 - Add `--race` only for "Yes, have two builders race". The notes file is optional. `--spec-file -` reads the plan from standard input.
+- Add `--file <path>` once for each file you worked on that the cloud builder should start from or use: a draft, a sketch, a data file, a log, a design, anything. Repeat it for more files. The builder and the checker get them as material in a folder outside the repository, so they are not committed unless the builder copies one in. Leave the flag out when there are none. Each file may be up to 10 MB, 25 MB in all, and a readable one that holds a key or token is refused. For code you changed here, do not send the files: commit them to a branch and say so in the plan.
 - It uses the person's own GitHub sign-in (`gh`), so it can do no more than the dashboard's Approve & Start button can. It saves the plan as a chat on the dashboard and starts the factory.
 - It refuses a plan that contains a key or token. Take it out and send it again. Never put a secret in a plan.
 - Sending the same title twice while the first is still open does not queue it again. It just prints the link.

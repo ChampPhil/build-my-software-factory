@@ -30,3 +30,18 @@ describe("a factory upgrade installs as soon as its checks pass", () => {
     expect(sent).toEqual([]);
   });
 });
+
+describe("after an upgrade merges in a run, the run does not use the old version number", () => {
+  const fileOf = (text: string) => ({ content: Buffer.from(text).toString("base64"), encoding: "base64" });
+  const gh = { repo: "o/r", get: async () => fileOf("1.0.4 33984589cdbe\n") } as unknown as GitHub;
+  it("asks the default branch for the version when this run merged an upgrade", async () => {
+    const { installedAfterMerge } = await import("../src/commands/upgrade.js");
+    expect(await installedAfterMerge(gh, "main", "1.0.3 aaaaaaaaaaaa", "merged upgrade pull request #7")).toBe("1.0.4 33984589cdbe");
+  });
+  it("keeps the checkout's number when nothing merged, and when the branch cannot answer", async () => {
+    const { installedAfterMerge } = await import("../src/commands/upgrade.js");
+    expect(await installedAfterMerge(gh, "main", "1.0.3 aaaaaaaaaaaa", null)).toBe("1.0.3 aaaaaaaaaaaa");
+    const broken = { repo: "o/r", get: async () => { throw new Error("down"); } } as unknown as GitHub;
+    expect(await installedAfterMerge(broken, "main", "1.0.3 aaaaaaaaaaaa", "merged upgrade pull request #7")).toBe("1.0.3 aaaaaaaaaaaa");
+  });
+});
