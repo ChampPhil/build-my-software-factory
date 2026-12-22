@@ -40,27 +40,33 @@ import {
   uninstallLocalHook,
 } from "./local/memex-sync.js";
 
-const VERSION = "1.0.4";
+const VERSION = "1.0.5";
 
 interface ParsedArgs {
   readonly positionals: string[];
   readonly flags: Record<string, string | boolean>;
+  /** Every value given for a flag, in order, for flags that may be repeated (such as --file). */
+  readonly lists: Record<string, string[]>;
 }
 
 function parseArgs(argv: readonly string[]): ParsedArgs {
   const positionals: string[] = [];
   const flags: Record<string, string | boolean> = {};
+  const lists: Record<string, string[]> = {};
+  const remember = (key: string, value: string): void => void (lists[key] ??= []).push(value);
   for (let i = 0; i < argv.length; i++) {
     const cur = argv[i]!;
     if (cur.startsWith("--")) {
       const eq = cur.indexOf("=");
       if (eq > 0) {
         flags[cur.slice(2, eq)] = cur.slice(eq + 1);
+        remember(cur.slice(2, eq), cur.slice(eq + 1));
       } else {
         const key = cur.slice(2);
         const next = argv[i + 1];
         if (next !== undefined && !next.startsWith("--")) {
           flags[key] = next;
+          remember(key, next);
           i++;
         } else {
           flags[key] = true;
@@ -70,7 +76,7 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
       positionals.push(cur);
     }
   }
-  return { positionals, flags };
+  return { positionals, flags, lists };
 }
 
 function strFlag(flags: Record<string, string | boolean>, key: string): string | undefined {
@@ -127,7 +133,7 @@ function printHelp(): void {
       "  bsf baseline RULE... | --all [--lower] [--repo-path DIR]",
       "  bsf local-hook --install|--uninstall|--sync|--sent|--forget [--repo OWNER/NAME] [--allow-public] [--with-checks]",
       "  bsf learn-from-past [--repo OWNER/NAME] [--allow-public]",
-      "  bsf send-to-factory --title TEXT --spec-file FILE|- [--context-file FILE] [--race] [--repo OWNER/NAME]",
+      "  bsf send-to-factory --title TEXT --spec-file FILE|- [--context-file FILE] [--file PATH ...] [--race] [--repo OWNER/NAME]",
       "  bsf schema-surface [--check|--freeze]",
       "  bsf doctor",
       "",
@@ -147,7 +153,7 @@ function isPublicRepo(repo: string, cwd: string): boolean {
 }
 
 async function main(): Promise<number> {
-  const { positionals, flags } = parseArgs(process.argv.slice(2));
+  const { positionals, flags, lists } = parseArgs(process.argv.slice(2));
   if (flags["version"] === true || positionals[0] === "--version") {
     const versionFile = join(dirname(fileURLToPath(import.meta.url)), "VERSION");
     const out = existsSync(versionFile) ? readFileSync(versionFile, "utf8").trim() : VERSION;
@@ -375,6 +381,8 @@ async function main(): Promise<number> {
       if (!title || !specFile) throw new Error("Pass --title and --spec-file (use - to read the plan from standard input).");
       const readText = (file: string): string => readFileSync(file === "-" ? 0 : file, "utf8");
       const contextFile = strFlag(flags, "context-file");
+      // Each --file names one file the person's local agent worked on; they go to the builder as material.
+      const files = (lists["file"] ?? []).map((p) => ({ name: p, bytes: readFileSync(p) }));
       const repo = strFlag(flags, "repo") ?? detectRepoSlug(repoDir);
       const gh = await makeGitHubClient(repo);
       let actor = "owner";
@@ -384,6 +392,7 @@ async function main(): Promise<number> {
       const sent = await sendToFactory({
         gh, store: new FactoryStore(gh), title, specMarkdown: readText(specFile),
         ...(contextFile ? { context: readText(contextFile) } : {}),
+        ...(files.length > 0 ? { files } : {}),
         race: flags["race"] === true, actor,
       });
       process.stdout.write(
@@ -457,7 +466,8 @@ async function main(): Promise<number> {
         ? `Included (~$${run.cost_usd.toFixed(2)} est.)`
         : run.billing_mode === "credits" ? "credits" : `$${run.cost_usd.toFixed(2)}`;
       process.stdout.write(`Run ${run.id}: ${run.outcome} (${costText}, ${run.duration_sec}s)\n`);
-      return run.outcome === "passed" || wasHandedOff(run) ? 0 : 1;
+      // Handing off to a sandbox fix and pausing on a usage limit are deliberate stops, not failures.
+      return run.outcome === "passed" || run.outcome === "paused" || wasHandedOff(run) ? 0 : 1;
     }
 
     case "connect": {
